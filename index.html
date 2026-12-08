@@ -1375,7 +1375,7 @@ function exportHTML() {
     let src = scriptEl.textContent;
     const json = JSON.stringify(appData).replace(/<\/script/gi, '<\\/script');
     src = src.replace(/\/\*==DEFAULT_DATA_START==\*\/[\s\S]*?\/\*==DEFAULT_DATA_END==\*\//, '/*==DEFAULT_DATA_START==*/\nconst defaultData = ' + json + ';\n/*==DEFAULT_DATA_END==*/');
-    src = src.replace(/\/\*==DATA_VERSION_START==\*\/[\s\S]*?\/\*==DATA_VERSION_END==\*\//, '/*==DATA_VERSION_START==*/\nconst DATA_VERSION = "2026-12-08T04:50:00.000Z";\n/*==DATA_VERSION_END==*/');
+    src = src.replace(/\/\*==DATA_VERSION_START==\*\/[\s\S]*?\/\*==DATA_VERSION_END==\*\//, '/*==DATA_VERSION_START==*/\nconst DATA_VERSION = "' + new Date().toISOString() + '";\n/*==DATA_VERSION_END==*/');
     scriptEl.textContent = src;
 
     const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
@@ -1466,7 +1466,7 @@ async function revisarVersionPublicada() {
     if (!isNaN(base) && lm <= base + 60000) return;
     vigiaUltimaFecha = lm;
     const txt = await (await fetch(urlSinCache(), { cache: 'no-store' })).text();
-    const m = txt.match(/const DATA_VERSION = "2026-12-08T04:50:00.000Z"]+)"/);
+    const m = txt.match(/const DATA_VERSION = "([^"]+)"/);
     if (m && m[1] !== DATA_VERSION) {
       versionRemotaNueva = true;
       mostrarAvisoVersion();
