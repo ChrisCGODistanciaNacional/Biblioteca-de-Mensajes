@@ -1012,11 +1012,39 @@ function toggleFav(id) {
   }
   saveFavs(); renderSidebar(); renderMessages();
 }
+/* Medición de la derivación (09/12/2026, Christopher): tras copiar «Derivar · Si no hay respuesta» se pide (opcional)
+   el celular del cliente. Va como 7.º campo del registro de uso; después se cruza con el CRM para ver si el cliente respondió. */
+function pideCelDerivar(m) {
+  try {
+    const old = document.getElementById('derivCel'); if (old) old.remove();
+    const c_ = appData.categorias.find(c => c.id === m.catId); const g_ = c_ ? (GROUPS.find(g => g.id === groupOf(c_)) || {}).label || 'Otros casos' : 'Otros casos';
+    const ov = document.createElement('div'); ov.id = 'derivCel';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(14,34,64,.45);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px 18px 14px;font-family:Lexend,system-ui,sans-serif;color:#0E2240;box-shadow:0 18px 50px rgba(0,0,0,.25)">'
+      + '<div style="font-weight:600;font-size:15px;margin-bottom:4px">📱 ¿A qué celular lo enviaste?</div>'
+      + '<div style="font-size:12.5px;color:#5B6B82;margin-bottom:10px">Opcional. Sirve para medir si el cliente te escribe a tu WhatsApp principal.</div>'
+      + '<input id="derivCelIn" inputmode="numeric" placeholder="9XXXXXXXX" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid #C9D3E3;border-radius:10px;font-size:16px;font-family:inherit">'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">'
+      + '<button id="derivCelNo" style="background:none;border:none;color:#5B6B82;font-family:inherit;font-size:14px;padding:8px 12px;cursor:pointer">Omitir</button>'
+      + '<button id="derivCelOk" style="background:#0E2240;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:14px;padding:8px 16px;cursor:pointer">Guardar</button></div></div>';
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('#derivCelIn'); const cerrar = () => ov.remove();
+    const guardar = () => { const k = String(inp.value || '').replace(/\D/g, '').slice(-9);
+      if (!/^9\d{8}$/.test(k)) { inp.style.borderColor = '#DC2626'; inp.focus(); return; }
+      try { usoReg(g_, c_ ? c_.nombre : '', m.titulo, 'Derivado con celular', k); } catch (e) {}
+      toast('Listo ✓ Lo vamos a medir.'); cerrar(); };
+    ov.querySelector('#derivCelNo').onclick = cerrar; ov.querySelector('#derivCelOk').onclick = guardar;
+    ov.addEventListener('click', e => { if (e.target === ov) cerrar(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') guardar(); });
+    setTimeout(() => inp.focus(), 50);
+  } catch (e) {}
+}
 function copyMessage(id, btn) {
   const m = appData.mensajes.find(x => x.id === id);
   if (!m) return;
   try { const c_ = appData.categorias.find(c => c.id === m.catId); const g_ = c_ ? (GROUPS.find(g => g.id === groupOf(c_)) || {}).label || 'Otros casos' : 'Otros casos'; usoReg(g_, c_ ? c_.nombre : '', m.titulo, activeCategory === 'fav' ? 'Desde favoritos' : 'Copiar mensaje'); } catch (e) {}
   const text = replaceVariables(m.contenido, getVariables());
+  if (/Derivar · Si no hay respuesta/.test(m.titulo || '') && !editMode) setTimeout(() => pideCelDerivar(m), 450);
   const done = () => { toast('Mensaje copiado. Pégalo en WhatsApp.'); if (btn) { const p = btn.textContent; btn.textContent = 'Copiado ✓'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = p; btn.classList.remove('copied'); }, 1400); } };
   navigator.clipboard.writeText(text).then(done).catch(() => {
     const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
@@ -1537,14 +1565,15 @@ initApp();
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hoyISO = () => { const d = new Date(Date.now() - 5 * 3600e3); return d.toISOString().slice(0, 10); };
 
-  window.usoReg = function (grupo, sub, mensaje, opcion) {
+  window.usoReg = function (grupo, sub, mensaje, opcion, extra) {
     try {
       const asesor = (CFG.asesor && CFG.asesor()) || '(sin nombre)';
-      const fila = [CFG.pag, asesor, grupo, sub, mensaje, opcion].map(limpia);
+      const fila = [CFG.pag, asesor, grupo, sub, mensaje, opcion].concat(extra ? [extra] : []).map(limpia);
       if (!(window.editMode || document.body.classList.contains('edit-mode'))) {
         const fd = new URLSearchParams(); fd.append(ENTRY, fila.join('|'));
         fetch(FORM, { method: 'POST', mode: 'no-cors', credentials: 'omit', body: fd, keepalive: true }).catch(() => {});
       }
+      if (extra) return;
       let L = []; try { L = JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch (e) {}
       L.push([hoyISO()].concat(fila)); if (L.length > 1500) L = L.slice(-1500);
       try { localStorage.setItem(LKEY, JSON.stringify(L)); } catch (e) {}
