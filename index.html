@@ -274,6 +274,7 @@
     <div class="search-box"><input type="text" id="searchInput" placeholder="🔍 Buscar un mensaje..." oninput="onSearch()" aria-label="Buscar mensaje"></div>
     <div class="header-right">
       <button class="btn-new edit-only" onclick="openMsgModal()">+ Nuevo mensaje</button>
+      <button class="btn-admin" id="btnUsos" onclick="abrirUsos()" title="¿Qué mensajes usa más el equipo?" aria-label="Estadística de uso">📊</button>
       <button class="btn-admin" id="btnAdmin" onclick="openAdmin()" title="Panel del supervisor" aria-label="Panel del supervisor">⚙️</button>
     </div>
   </div>
@@ -459,7 +460,7 @@ const defaultData = {"carreras":[{"id":"c1","nombre":"Administración","cred":20
 /*==DEFAULT_DATA_END==*/
 
 /*==DATA_VERSION_START==*/
-const DATA_VERSION = "2026-12-09T02:22:33.000Z";
+const DATA_VERSION = "2026-12-09T06:19:53.000Z";
 /*==DATA_VERSION_END==*/
 
 // ===================== ESTADO =====================
@@ -1004,6 +1005,7 @@ function toggleFav(id) {
 function copyMessage(id, btn) {
   const m = appData.mensajes.find(x => x.id === id);
   if (!m) return;
+  try { const c_ = appData.categorias.find(c => c.id === m.catId); const g_ = c_ ? (GROUPS.find(g => g.id === groupOf(c_)) || {}).label || 'Otros casos' : 'Otros casos'; usoReg(g_, c_ ? c_.nombre : '', m.titulo, activeCategory === 'fav' ? 'Desde favoritos' : 'Copiar mensaje'); } catch (e) {}
   const text = replaceVariables(m.contenido, getVariables());
   const done = () => { toast('Mensaje copiado. Pégalo en WhatsApp.'); if (btn) { const p = btn.textContent; btn.textContent = 'Copiado ✓'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = p; btn.classList.remove('copied'); }, 1400); } };
   navigator.clipboard.writeText(text).then(done).catch(() => {
@@ -1015,6 +1017,7 @@ function copyMessage(id, btn) {
 async function copyImage(id, btn) {
   const m = appData.mensajes.find(x => x.id === id);
   if (!m) return;
+  try { const c_ = appData.categorias.find(c => c.id === m.catId); const g_ = c_ ? (GROUPS.find(g => g.id === groupOf(c_)) || {}).label || 'Otros casos' : 'Otros casos'; usoReg(g_, c_ ? c_.nombre : '', m.titulo, 'Copiar imagen'); } catch (e) {}
   try {
     const img = new Image();
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = resolveImg(m.contenido); });
@@ -1503,4 +1506,145 @@ initApp();
 
 </script>
 
+<script>
+  window.USO_CFG = { pag: 'BM', titulo: 'Biblioteca de Mensajes', asesor: () => { try { return (ctx && ctx.asesorNombre) || ''; } catch (e) { return ''; } } };
+
+/* ===================== USO DE MENSAJES (09/12/2026, Christopher) =====================
+   Cada «Copiar» deja un registro anónimo en el formulario «Uso de mensajes CGO (registro automático)»:
+   «PAG|asesor|grupo|subgrupo|mensaje|opción». Una tarea diaria lo resume en usos.json
+   (repo Propuesta-de-Valor) y el botón 📊 lo muestra: qué grupo, subgrupo y mensaje usa más el equipo y cada asesor. */
+(function () {
+  const CFG = window.USO_CFG || {};
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSemQWMd3d-yGWTxvtI5p5KGq-yELsfFy0wkTqHPhBMWx1WWIw/formResponse';
+  const ENTRY = 'entry.1781059232';
+  const DATOS = 'https://chriscgodistancianacional.github.io/Propuesta-de-Valor/usos.json';
+  const LKEY = 'cgo_usos_local';
+  const limpia = s => String(s == null ? '' : s).replace(/[|\n\r]+/g, ' ').trim().slice(0, 120);
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const hoyISO = () => { const d = new Date(Date.now() - 5 * 3600e3); return d.toISOString().slice(0, 10); };
+
+  window.usoReg = function (grupo, sub, mensaje, opcion) {
+    try {
+      const asesor = (CFG.asesor && CFG.asesor()) || '(sin nombre)';
+      const fila = [CFG.pag, asesor, grupo, sub, mensaje, opcion].map(limpia);
+      if (!(window.editMode || document.body.classList.contains('edit-mode'))) {
+        const fd = new URLSearchParams(); fd.append(ENTRY, fila.join('|'));
+        fetch(FORM, { method: 'POST', mode: 'no-cors', credentials: 'omit', body: fd, keepalive: true }).catch(() => {});
+      }
+      let L = []; try { L = JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch (e) {}
+      L.push([hoyISO()].concat(fila)); if (L.length > 1500) L = L.slice(-1500);
+      try { localStorage.setItem(LKEY, JSON.stringify(L)); } catch (e) {}
+    } catch (e) {}
+  };
+
+  // ---------- Ventana 📊 ----------
+  const css = `
+  .us-ov{position:fixed;inset:0;background:rgba(14,34,64,.55);z-index:9999;display:none;align-items:flex-start;justify-content:center;padding:28px 12px;overflow:auto}
+  .us-ov.on{display:flex}
+  .us-box{background:#fff;border-radius:16px;max-width:760px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.25);font-family:Lexend,system-ui,sans-serif;color:#0E2240;overflow:hidden}
+  .us-hd{background:#0E2240;color:#fff;padding:16px 20px;display:flex;align-items:center;gap:10px}
+  .us-hd h3{margin:0;font-size:17px;font-weight:600;flex:1}
+  .us-hd small{display:block;font-weight:400;font-size:11.5px;opacity:.75;margin-top:2px}
+  .us-x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+  .us-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid #E6EAF0}
+  .us-chip{border:1px solid #D3DAE4;background:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;color:#0E2240}
+  .us-chip.on{background:#E8B84A;border-color:#E8B84A;font-weight:600}
+  .us-bar select{margin-left:auto;border:1px solid #D3DAE4;border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px;max-width:240px}
+  .us-bd{padding:14px 20px 18px}
+  .us-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .us-kpi{background:#F5F7FA;border-radius:12px;padding:10px 12px}
+  .us-kpi b{display:block;font-size:22px;line-height:1.1}
+  .us-kpi span{font-size:11.5px;color:#5B6B80}
+  .us-sec{font-size:13px;font-weight:600;margin:14px 0 6px;color:#0E2240}
+  .us-sec small{font-weight:400;color:#7A8899}
+  .us-row{display:grid;grid-template-columns:minmax(120px,38%) 1fr 84px;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;cursor:pointer;font-size:13px}
+  .us-row:hover{background:#F5F7FA}
+  .us-row .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .us-row .tr{height:10px;background:#EEF1F5;border-radius:6px;overflow:hidden}
+  .us-row .tr i{display:block;height:100%;background:#0E2240;border-radius:6px}
+  .us-row.n2 .tr i{background:#E8B84A}.us-row.n3 .tr i{background:#7A93B8}
+  .us-row .nm{text-align:right;font-variant-numeric:tabular-nums;color:#33445C}
+  .us-kids{margin-left:16px;border-left:2px solid #EEF1F5;padding-left:6px;display:none}
+  .us-kids.on{display:block}
+  .us-row .ar{display:inline-block;width:14px;color:#9AA6B6}
+  .us-tab{width:100%;border-collapse:collapse;font-size:12.5px}
+  .us-tab th{text-align:left;font-weight:600;color:#5B6B80;font-size:11px;padding:6px 4px;border-bottom:1px solid #E6EAF0}
+  .us-tab td{padding:7px 4px;border-bottom:1px solid #F0F2F5;vertical-align:top}
+  .us-tab tr{cursor:pointer}.us-tab tr:hover td{background:#FAFBFC}
+  .us-note{font-size:11.5px;color:#7A8899;margin-top:12px;line-height:1.5}
+  .us-empty{background:#FFFBF0;border-left:3px solid #E8B84A;padding:10px 12px;border-radius:6px;font-size:13px}
+  @media (max-width:560px){.us-kpis{grid-template-columns:1fr 1fr}.us-row{grid-template-columns:minmax(100px,42%) 1fr 72px}.us-bar select{margin-left:0;width:100%;max-width:none}}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const ov = document.createElement('div'); ov.className = 'us-ov'; ov.id = 'usoOverlay';
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('on'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') ov.classList.remove('on'); });
+  document.body.appendChild(ov);
+
+  let DATA = null, DIAS = 30, ASE = '', FUENTE = 'equipo';
+  async function cargar() {
+    if (DATA) return DATA;
+    try { const r = await fetch(DATOS + '?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) DATA = await r.json(); } catch (e) {}
+    if (!DATA) DATA = { actualizado: '', filas: [] };
+    return DATA;
+  }
+  function filasLocales() {
+    let L = []; try { L = JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch (e) {}
+    return L.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], 1]);
+  }
+  function filtradas() {
+    const base = FUENTE === 'local' ? filasLocales() : (DATA.filas || []);
+    const lim = DIAS ? new Date(Date.now() - 5 * 3600e3 - (DIAS - 1) * 864e5).toISOString().slice(0, 10) : '';
+    return base.filter(r => r[1] === CFG.pag && (!lim || r[0] >= lim) && (!ASE || r[2] === ASE));
+  }
+  const suma = (L, k) => { const m = new Map(); L.forEach(r => { const key = k(r); m.set(key, (m.get(key) || 0) + (r[7] || 1)); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const fila = (lab, n, max, tot, nivel, kids, tip) => `<div class="us-row n${nivel}" ${kids ? 'onclick="this.nextElementSibling.classList.toggle(\'on\');this.querySelector(\'.ar\').textContent=this.nextElementSibling.classList.contains(\'on\')?\'▾\':\'▸\'"' : ''} title="${esc(tip || lab)}"><span class="lb"><span class="ar">${kids ? '▸' : ''}</span>${esc(lab)}</span><span class="tr"><i style="width:${Math.max(3, Math.round(100 * n / max))}%"></i></span><span class="nm">${n} · ${Math.round(100 * n / tot)}%</span></div>${kids ? `<div class="us-kids">${kids}</div>` : ''}`;
+
+  function arbol(L, tot) {
+    const G = suma(L, r => r[3]); if (!G.length) return '';
+    const maxG = G[0][1];
+    return G.map(([g, n]) => {
+      const LG = L.filter(r => r[3] === g);
+      const S = suma(LG, r => r[4] || '');
+      let kids;
+      if (S.length === 1 && !S[0][0]) {
+        const M = suma(LG, r => r[5]).slice(0, 12);
+        kids = M.map(([m, k]) => fila(m, k, M[0][1], n, 3)).join('');
+      } else {
+        kids = S.slice(0, 20).map(([s, k]) => {
+          const M = suma(LG.filter(r => (r[4] || '') === s), r => r[5]).slice(0, 10);
+          return fila(s || '(sin subgrupo)', k, S[0][1], n, 2, M.map(([m, j]) => fila(m, j, M[0][1], k, 3)).join(''));
+        }).join('');
+      }
+      return fila(g, n, maxG, tot, 1, kids);
+    }).join('');
+  }
+  function pintar() {
+    const L = filtradas(); const tot = L.reduce((a, r) => a + (r[7] || 1), 0);
+    const nombres = [...new Set(((FUENTE === 'local' ? filasLocales() : DATA.filas) || []).filter(r => r[1] === CFG.pag).map(r => r[2]))].sort();
+    const top = suma(L, r => r[5])[0];
+    const aseN = new Set(L.map(r => r[2])).size;
+    const A = suma(L, r => r[2]);
+    const per = DIAS === 7 ? 'últimos 7 días' : DIAS === 30 ? 'últimos 30 días' : 'desde que se empezó a medir';
+    const act = DATA.actualizado ? `Equipo actualizado: ${esc(DATA.actualizado)}` : 'El resumen del equipo se arma una vez al día';
+    ov.innerHTML = `<div class="us-box" role="dialog" aria-label="Uso de mensajes">
+      <div class="us-hd"><h3>📊 ¿Qué mensajes usa más el equipo?<small>${esc(CFG.titulo || '')} · ${act}</small></h3><button class="us-x" onclick="document.getElementById('usoOverlay').classList.remove('on')" aria-label="Cerrar">✕</button></div>
+      <div class="us-bar">
+        ${[[7, '7 días'], [30, '30 días'], [0, 'Todo']].map(([d, t]) => `<button class="us-chip ${DIAS === d ? 'on' : ''}" onclick="usoSet('dias',${d})">${t}</button>`).join('')}
+        <button class="us-chip ${FUENTE === 'local' ? 'on' : ''}" onclick="usoSet('fuente','${FUENTE === 'local' ? 'equipo' : 'local'}')" title="Solo lo copiado en este navegador, al instante">${FUENTE === 'local' ? '📱 Solo este dispositivo' : '📱 Ver solo este dispositivo'}</button>
+        <select onchange="usoSet('ase',this.value)" aria-label="Asesor"><option value="">👥 Todos los asesores</option>${nombres.map(n => `<option ${n === ASE ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      </div>
+      <div class="us-bd">${!tot ? `<div class="us-empty">Todavía no hay copias registradas en este periodo${ASE ? ' para ' + esc(ASE) : ''}. Cada vez que un asesor toca «Copiar» queda anotado y aquí aparece al día siguiente (o al instante con «📱 Ver solo este dispositivo»).</div>` : `
+        <div class="us-kpis"><div class="us-kpi"><b>${tot}</b><span>mensajes copiados · ${per}</span></div><div class="us-kpi"><b>${ASE ? esc(ASE.split(' ')[0]) : aseN}</b><span>${ASE ? 'asesor elegido' : 'asesores que los usaron'}</span></div><div class="us-kpi"><b style="font-size:14px;line-height:1.3">${esc(top ? top[0] : '—')}</b><span>el más copiado (${top ? top[1] : 0})</span></div></div>
+        <div class="us-sec">Lo que más se usa <small>· toca una barra para ver qué hay dentro</small></div>
+        ${arbol(L, tot)}
+        ${ASE ? '' : `<div class="us-sec">Por asesor <small>· toca un nombre para ver solo lo suyo</small></div>
+        <table class="us-tab"><tr><th>Asesor</th><th style="text-align:right">Copias</th><th>Lo que más usa</th></tr>
+        ${A.map(([a, n]) => { const LA = L.filter(r => r[2] === a); const g = suma(LA, r => r[3])[0]; const m = suma(LA, r => r[5])[0]; return `<tr onclick="usoSet('ase', ${esc(JSON.stringify(a))})"><td><b>${esc(a)}</b></td><td style="text-align:right">${n}</td><td>${esc(g ? g[0] : '')} · <span style="color:#5B6B80">${esc(m ? m[0] : '')}</span></td></tr>`; }).join('')}</table>`}`}
+        <div class="us-note">Cuenta cada vez que se toca «Copiar». No guarda el texto ni datos del cliente. En modo edición no se cuenta.</div>
+      </div></div>`;
+  }
+  window.usoSet = function (k, v) { if (k === 'dias') DIAS = v; if (k === 'ase') ASE = v; if (k === 'fuente') FUENTE = v; pintar(); };
+  window.abrirUsos = async function () { ov.innerHTML = '<div class="us-box"><div class="us-bd">Cargando…</div></div>'; ov.classList.add('on'); await cargar(); pintar(); };
+})();
+</script>
 </body></html>
