@@ -1371,6 +1371,7 @@ function exportHTML() {
     clone.querySelectorAll('.ctx-sel, #ctxToggle').forEach(o => o.classList.remove('missing'));
     const banner = clone.querySelector('#updateBanner'); if (banner) { banner.style.display = 'none'; const bm = banner.querySelector('span'); if (bm) bm.textContent = 'Hay una versión más reciente de esta biblioteca.'; }
     const body = clone.querySelector('body'); if (body) { body.classList.remove('mobile-show-content'); body.classList.remove('edit-mode'); body.classList.remove('vm-lock'); }
+    clone.querySelectorAll('[data-cgo-tmp]').forEach(e => e.remove());
     const vmClone = clone.querySelector('#versionModal'); if (vmClone) vmClone.remove();
     const lbClone = clone.querySelector('#lightbox'); if (lbClone) lbClone.remove();
     if (body) body.classList.remove('lb-lock');
@@ -1661,4 +1662,96 @@ initApp();
   window.abrirUsos = async function () { ov.innerHTML = '<div class="us-box"><div class="us-bd">Cargando…</div></div>'; ov.classList.add('on'); await cargar(); pintar(); };
 })();
 </script>
+<script id="bibPlus">
+/* ===== Biblioteca · mejoras 10/12/2026 (B2 chips en celular · B3 TIPs en texto · B4 secuencias por situación) ===== */
+(function () {
+  const TIPS_TXT = {"m_1795509000001": {"titulo": "Cierra la conversación con 4 mensajes y un audio que deja fecha", "sub": "Información clara + beneficio con fecha límite + próxima atención acordada = el cliente sabe qué hacer y cuándo.", "pasos": ["Fecha de la próxima atención", "Beneficio activo con fecha límite", "Curiosidad + puerta abierta"], "evita": ["Audios de más de 1 minuto", "Cerrar sin fecha", "«Cualquier cosa me avisas»"]}, "m_1795509000002": {"titulo": "Si no puedes asegurarlo, dale opciones: responde en positivo y con certeza", "sub": "Un «no sé» apaga la emoción del cliente. Posibilidades reales + herramientas + acompañamiento la mantienen arriba.", "pasos": ["¿No lo sabes? Pide un momento y valida", "¿Sabes que no es seguro? Da posibilidades reales", "Cierra con tranquilidad y un microcierre"], "evita": ["«No te sabría responder»", "«Si encuentras algo, aplicas»", "Prometer un trabajo seguro"]}, "m_1795509000003": {"titulo": "Las plantillas informan, tú CONECTAS: activa al cliente cuando no responde", "sub": "Usa las plantillas para lo rutinario y formal (modalidad, horarios, inversión). Cuando el cliente se queda callado, no mandes otra plantilla: háblale como persona.", "pasos": ["La plantilla hace lo rutinario", "El silencio se rompe con algo humano", "Activa su motivo, no solo el precio"], "evita": ["Encadenar plantilla tras plantilla sin pausa", "«¿Sigues ahí?» seco o repetido", "Mandar el precio sin saber su motivo"]}, "m_1795509000004": {"titulo": "Cliente postergado: despídete con intriga y deja un wapi que lo haga responder", "sub": "Persona ocupada o mensaje dejado con un tercero no es un «no». Cada día sacamos PREINSCRITOS o POSITIVOS; y si solo hay postergados, aseguramos el CONTACTO lo más pronto posible.", "pasos": ["Despídete dejando intriga (gancho)", "Wapi manual que pida una acción", "TIP extra: programa el recontacto hoy mismo"], "evita": ["Colgar sin gancho («te llamo luego»)", "Wapi solo informativo, sin pregunta", "Dejar el postergado para mañana"]}, "m_1795509000005": {"titulo": "Si el CRM ya tiene su carrera, no se la vuelvas a preguntar", "sub": "La lista de carreras a quien ya eligió una se siente como un bot: no responde y el chat se pausa. Usa su carrera para personalizar desde el primer mensaje.", "pasos": ["Mira el CRM (y el masivo) antes de responder", "Personaliza: nombre + carrera + gancho", "Cierra con pregunta abierta", "Excepción: CRM sin carrera"], "evita": ["Lista de carreras si ya la eligió", "Mensaje sin nombre ni carrera", "Pausar sin activador"]}, "m_1795509000006": {"titulo": "No respondas solo el precio: manda la secuencia de inversión y lleva al cliente a la admisión", "sub": "Un monto suelto cierra el chat. 4 mensajes en orden (carrera · inversión · gráfica · pre-cierre) muestran el beneficio y terminan en una pregunta que abre el siguiente paso.", "pasos": ["Pide precio: no mandes solo el número", "No responde el saludo: «.» y la secuencia", "Termina siempre en la admisión", "Si responde, llámalo"], "evita": ["Responder solo el monto", "Repetir el mismo saludo", "Cerrar sin pregunta"]}, "m_1795509000007": {"titulo": "Si dice «sí» a la admisión, explícala antes de pedir sus datos", "sub": "Su «sí» es a conocer la admisión, no a inscribirse. Si saltas a la ficha de datos sin decirle cómo es el examen ni cómo se paga, se frena. Primero confianza, después la pregunta de cierre.", "pasos": ["Su «sí» es a conocer la admisión", "Quita el miedo al examen", "Explica cómo pagar antes de inscribir", "Recién ahí, cierre y ficha de datos"], "evita": ["Pedir datos sin explicar la admisión", "Repreguntar el cierre", "Saltarte la forma de pago"]}, "m_1795509000008": {"titulo": "Si no responde: despierta, llama 2 + 2 y cierra con el mensaje final", "sub": "Después del TIP #06 (precio) y del TIP #07 (admisión), si el cliente no vuelve: despertador, 2 llamadas en ese momento y 2 en el siguiente corte. Si no contesta, ciérralo con el mensaje final: tu bandeja queda solo con chats reales.", "pasos": ["Despiértalo antes de rendirte", "Llama 2 veces ahora", "Llama 2 veces más en el siguiente corte", "Cierra con el mensaje final y tipifica bien"], "evita": ["Dejar chats abiertos días sin respuesta", "Cerrar sin las 2 + 2 llamadas", "Confundir No contesta con Abandonado"]}};
+  const SECUENCIAS = [
+    { id: 'precio', t: '💰 Pidió el precio', tip: 'TIP #06', d: 'No mandes solo el monto: muestra el beneficio y termina en la admisión.',
+      pasos: [['m_1796777024907', 'Saluda con su consulta'], ['m_1782015589584', 'Inversión y descuento'], ['m_1793924025051', 'Gráfica del descuento'], ['m_1781647114803', 'Pre cierre (pregunta)']] },
+    { id: 'admision', t: '🎓 Dijo «sí» a la admisión', tip: 'TIP #07', d: 'Explica examen y pago antes de pedir sus datos.',
+      pasos: [['m_1789572625836', 'Requisitos de admisión'], ['m_1781647414094', 'Temario del examen'], ['m_1795009253857', 'Pago de admisión'], ['m_1781708294095', 'Forma de pago'], ['m_1781647653298', 'Recién ahí: pide sus datos']] },
+    { id: 'nocontesta', t: '😴 No contesta', tip: 'TIP #08', d: 'Despierta, llama 2 + 2 y, si no vuelve, deriva o cierra.',
+      pasos: [['m_1781646970086', 'Despertar 1 (espera 10 min)'], ['m_1781646963182', 'Despertar 2 (espera 5 min)'], ['m_1781646977830', 'Despertar 3 (espera 20 min)'], ['m_1781646986181', 'Derivar si no hay respuesta']] },
+    { id: 'postergo', t: '⏸ Postergó (ocupado)', tip: 'TIP #04', d: 'Despídete con intriga y deja un mensaje que pida una acción.',
+      pasos: [['m_1790780712378', 'Gráfica NEXUS'], ['m_1781647147442', 'Gancho NEXUS'], ['m_1781647629147', 'Cierre por beneficio']] },
+    { id: 'cierre', t: '🏁 Listo para cerrar', tip: '', d: 'Cierra, inscribe y deja el pago en marcha.',
+      pasos: [['m_1781647643371', 'Cierre general'], ['m_1781647660027', 'Inscripción'], ['m_1782017817031', 'Presionar el pago'], ['m_1781647697339', 'Despedida con fecha']] }
+  ];
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const css = document.getElementById('bibPlusCss') || document.createElement('style'); css.id = 'bibPlusCss'; css.dataset.cgoTmp = '1';
+  css.textContent = `
+  .cat-chips{display:none}
+  @media (max-width:820px){
+    .cat-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;margin:0 -12px 6px;padding-left:12px;scrollbar-width:none}
+    .cat-chips::-webkit-scrollbar{display:none}
+    .cat-chip{flex:0 0 auto;border:1px solid #D3DAE4;background:#fff;border-radius:999px;padding:8px 13px;font:inherit;font-size:13px;color:var(--ink);white-space:nowrap}
+    .cat-chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+    .mobile-back{display:none !important}
+  }
+  .tip-card{background:var(--gold-soft);border:1px solid #F1D98F;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--ink)}
+  .tip-card .tq{font-weight:600;font-size:15px;margin-bottom:4px}
+  .tip-card .ts{color:var(--ink-2);font-size:13px;margin-bottom:8px}
+  .tip-card ol{margin:0 0 8px 18px;padding:0}.tip-card li{margin:2px 0}
+  .tip-card .tev{font-size:12.5px;color:#9B2C2C}
+  .seq-card{background:#fff;border:1px solid #E1E6EE;border-radius:14px;padding:14px;margin-bottom:12px}
+  .seq-card h3{margin:0;font-size:16px}.seq-card .sd{font-size:13px;color:var(--muted);margin:3px 0 10px}
+  .seq-card .stip{font-size:11px;background:var(--gold-soft);color:var(--gold-deep);border-radius:999px;padding:2px 8px;margin-left:6px;font-weight:600}
+  .seq-step{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed #E6EAF0}
+  .seq-step .n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+  .seq-step .tx{flex:1;min-width:0}.seq-step .tx b{display:block;font-size:13.5px;font-weight:600}
+  .seq-step .tx small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .seq-step .btn-copy{flex:0 0 auto;width:auto;padding:9px 14px}`;
+  document.head.appendChild(css);
+
+  const msgById = id => appData.mensajes.find(m => m.id === id);
+  const origSidebar = window.renderSidebar, origMessages = window.renderMessages;
+
+  window.renderSidebar = function () {
+    origSidebar();
+    const list = document.getElementById('categoryList');
+    const fav = list && list.querySelector('.cat-item.fav');
+    if (fav) fav.insertAdjacentHTML('afterend', `<div class="cat-item ${activeCategory === 'seq' ? 'active' : ''}" role="button" tabindex="0" onclick="selectCategory('seq')"><span class="cat-name">🧭 Secuencias por situación</span><span class="cat-count">${SECUENCIAS.length}</span></div>`);
+    let chips = document.getElementById('catChips');
+    if (!chips) { const head = document.querySelector('#contentPane .content-head'); if (!head) return; head.insertAdjacentHTML('beforebegin', '<div class="cat-chips" id="catChips" data-cgo-tmp="1"></div>'); chips = document.getElementById('catChips'); }
+    const items = [['fav', '⭐ Favoritos'], ['seq', '🧭 Secuencias']].concat(visibleCategories().filter(c => !c.oculta).map(c => [c.id, c.nombre]));
+    chips.innerHTML = items.map(([id, n]) => `<button class="cat-chip ${id === activeCategory ? 'on' : ''}" onclick="selectCategory('${id}')">${esc(n)}</button>`).join('');
+    const on = chips.querySelector('.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+  };
+
+  window.renderMessages = function () {
+    const term = document.getElementById('searchInput').value.trim();
+    if (!term && activeCategory === 'seq') return renderSecuencias();
+    origMessages();
+    document.querySelectorAll('#messageGrid .msg-card').forEach(card => {
+      const t = TIPS_TXT[card.dataset.id]; if (!t) return;
+      const body = card.querySelector('.msg-body'); if (!body || body.dataset.tip) return;
+      body.dataset.tip = '1';
+      body.innerHTML = `<div class="tip-card"><div class="tq">${esc(t.titulo)}</div><div class="ts">${esc(t.sub)}</div><ol>${t.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>${t.evita && t.evita.length ? `<div class="tev">✋ Evita: ${t.evita.map(esc).join(' · ')}</div>` : ''}</div>`;
+      const foot = card.querySelector('.msg-foot');
+      if (foot) foot.insertAdjacentHTML('afterbegin', `<button class="btn-ghost" onclick="abrirVistaImagen('${card.dataset.id}')">🖼️ Ver imagen</button>`);
+    });
+  };
+
+  function renderSecuencias() {
+    document.getElementById('currentCategoryTitle').textContent = '🧭 Secuencias por situación';
+    document.getElementById('currentCategorySub').textContent = 'Elige lo que pasó con el cliente y copia los mensajes en este orden';
+    const vars = getVariables();
+    imagenesVisibles = [];
+    document.getElementById('messageGrid').innerHTML = SECUENCIAS.map(s => `
+      <div class="seq-card" style="grid-column:1/-1"><h3>${s.t}${s.tip ? `<span class="stip">${s.tip}</span>` : ''}</h3><div class="sd">${esc(s.d)}</div>
+      ${s.pasos.map(([id, lab], i) => { const m = msgById(id); if (!m) return ''; const img = m.tipo === 'imagen'; if (img) imagenesVisibles.push(id);
+        const prev = img ? '🖼️ Imagen: ' + m.titulo : replaceVariables(m.contenido, vars).replace(/\s+/g, ' ').slice(0, 110);
+        return `<div class="seq-step"><span class="n">${i + 1}</span><div class="tx"><b>${esc(lab)}</b><small>${esc(prev)}</small></div><button class="btn-copy" onclick="${img ? 'copyImage' : 'copyMessage'}('${id}', this)">${img ? 'Copiar imagen' : 'Copiar'}</button></div>`; }).join('')}
+      </div>`).join('');
+  }
+
+  // Volver a la última vista (también «Secuencias») y, en el celular, abrir directo en los mensajes
+  try { if (localStorage.getItem('biblio_last_cat') === 'seq') activeCategory = 'seq'; } catch (e) {}
+  if (window.matchMedia && matchMedia('(max-width: 820px)').matches) document.body.classList.add('mobile-show-content');
+  renderSidebar(); renderMessages();
+})();
+</script>
+
+<script>window.CGOPLUS_APP='bib';</script><script src="https://chriscgodistancianacional.github.io/proceso-de-gesti-n/cgoplus.js" defer></script>
 </body></html>
