@@ -1727,12 +1727,18 @@ initApp();
       const t = TIPS_TXT[card.dataset.id]; if (!t) return;
       const body = card.querySelector('.msg-body'); if (!body || body.dataset.tip) return;
       body.dataset.tip = '1';
-      body.innerHTML = `<div class="tip-card"><div class="tq">${esc(t.titulo)}</div><div class="ts">${esc(t.sub)}</div><ol>${t.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>${t.evita && t.evita.length ? `<div class="tev">✋ Evita: ${t.evita.map(esc).join(' · ')}</div>` : ''}</div>`;
+      body.insertAdjacentHTML('beforeend', `<div class="tip-card" style="display:none"><div class="tq">${esc(t.titulo)}</div><div class="ts">${esc(t.sub)}</div><ol>${t.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>${t.evita && t.evita.length ? `<div class="tev">✋ Evita: ${t.evita.map(esc).join(' · ')}</div>` : ''}</div>`);
       const foot = card.querySelector('.msg-foot');
-      if (foot) foot.insertAdjacentHTML('afterbegin', `<button class="btn-ghost" onclick="abrirVistaImagen('${card.dataset.id}')">🖼️ Ver imagen</button>`);
+      if (foot) foot.insertAdjacentHTML('afterbegin', `<button class="btn-ghost tip-res" onclick="bibVerResumen(this)">📝 Ver resumen</button>`);
     });
   };
 
+  window.bibVerResumen = function (btn) {
+    const card = btn.closest('.msg-card'); const tc = card.querySelector('.tip-card'); const iw = card.querySelector('.image-wrap');
+    const ver = tc.style.display === 'none';
+    tc.style.display = ver ? '' : 'none'; if (iw) iw.style.display = ver ? 'none' : '';
+    btn.textContent = ver ? '🖼️ Ver imagen' : '📝 Ver resumen';
+  };
   function renderSecuencias() {
     document.getElementById('currentCategoryTitle').textContent = '🧭 Secuencias por situación';
     document.getElementById('currentCategorySub').textContent = 'Elige lo que pasó con el cliente y copia los mensajes en este orden';
