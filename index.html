@@ -462,7 +462,7 @@ const defaultData = {"carreras":[{"id":"c1","nombre":"Administración","cred":20
 /*==DEFAULT_DATA_END==*/
 
 /*==DATA_VERSION_START==*/
-const DATA_VERSION = "2026-12-12T16:07:44Z";
+const DATA_VERSION = "2026-12-12T16:14:45Z";
 /*==DATA_VERSION_END==*/
 
 // ===================== ESTADO =====================
@@ -1674,7 +1674,7 @@ initApp();
         { n: '1', id: 'm_1796777024907', lab: 'Saluda con su consulta' },
         { n: '2.A', id: 'm_1782015589584', lab: 'Inversión con beneficio' },
         { n: '2.B', id: 'm_1782015063911', lab: 'Inversión (Convenio)', conv: true },
-        { n: '3.A', lab: 'Gráfica del beneficio que elegiste', opts: [['m_1793599276637', 'DTO Y EXCEL (gancho)'], ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS']], key: 'seq3a' },
+        { n: '3.A', lab: 'Gráfica del dto. en cuotas (💳 del encabezado)', cred: { '10': ['m_1793599276637', 'DTO 10% CUOTAS + EXCEL'], '20': ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS'] } },
         { n: '3.B', lab: 'Gráfica del convenio', convImg: { PNP: 'm_1797100000001', IC: 'm_1797100000002', GOLDEN: 'm_1797100000003', SILVER: '' } },
         { n: '4', id: 'm_1781647114803', lab: 'Pre cierre (pregunta)' }] },
     { id: 'nocontesta', t: '😴 No contesta', tip: 'TIP #08', d: 'Despierta, llama 2 + 2 y, si no vuelve, deriva o cierra.',
@@ -1766,6 +1766,13 @@ initApp();
     renderSecuencias();
   };
   window.__seqOpt = function (k, v) { lsS('biblio_' + k, v); renderSecuencias(); };
+  // 3.A ↔ «💳 Crédito con X% dto.» del encabezado (en los dos sentidos)
+  window.__seqCred = function (v) {
+    ctx.descCred = v || '0'; saveCtx();
+    const sd = document.getElementById('selDescCredito'); if (sd) sd.value = ctx.descCred;
+    try { renderContext(); } catch (e) {}
+    renderSecuencias();
+  };
   window.__seqCopy = function (id, btn) { const m = msgById(id); if (!m) return; (m.tipo === 'imagen' ? copyImage : copyMessage)(id, btn); };
   function pasoSeq(p, i, vars) {
     if (Array.isArray(p)) p = { n: String(i + 1), id: p[0], lab: p[1] };
@@ -1779,6 +1786,12 @@ initApp();
     if (p.opts) {
       const cur = lsG('biblio_' + p.key); id = (p.opts.find(o => o[0] === cur) || p.opts[0])[0];
       extra = `<select onchange="__seqOpt('${p.key}', this.value)" aria-label="Gráfica">${p.opts.map(([v, l]) => `<option value="${v}"${v === id ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    }
+    if (p.cred) {
+      const cur = String(ctx.descCred || '0'), op = p.cred[cur];
+      id = op ? op[0] : '';
+      extra = `<select onchange="__seqCred(this.value)" aria-label="Descuento en cuotas">${op ? '' : '<option value="" selected>Elige el dto. en cuotas…</option>'}${Object.keys(p.cred).map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${p.cred[k][1]}</option>`).join('')}</select>`;
+      if (!op) nota = cur === '0' ? 'En el encabezado no hay dto. en cuotas: elige 10% o 20%.' : 'Hay gráfica solo para 10% y 20% en cuotas (en el encabezado tienes ' + cur + '%).';
     }
     if (p.convImg) {
       extra = convSel();
