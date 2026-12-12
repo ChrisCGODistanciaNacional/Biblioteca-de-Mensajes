@@ -1690,8 +1690,11 @@ initApp();
         { n: '2', id: 'm_1795009253857', lab: 'Pago de admisión' },
         { n: '3', id: 'm_1793924757073', lab: 'Cierre por vacante' },
         { n: '⭐', id: 'm_1781647653298', lab: 'Si acepta: pídele sus datos', star: true }] },
-    { id: 'postergo', t: '⏸ Postergó (ocupado)', tip: 'TIP #04', d: 'Despídete con intriga y deja un mensaje que pida una acción.',
-      pasos: [['m_1790780712378', 'Gráfica NEXUS'], ['m_1781647147442', 'Gancho NEXUS'], ['m_1781647629147', 'Cierre por beneficio']] },
+    { id: 'postergo', t: '⏸ Postergó · en la llamada dijo que está ocupado o pidió que lo llamen después', tip: 'TIP #04', d: 'Escríbele desde tu celular para seguir la atención, muéstrale el beneficio y termina con la pregunta filtro para que te responda.',
+      pasos: [
+        { n: '1', id: 'm_1782056088947', lab: '2️⃣ Saludo 2 · CONTINUAR de Celular Personal' },
+        { n: '2', lab: 'Gráfica del beneficio en cuotas', credSel: ['10', '20'], cred: { '10': ['m_1793599276637', 'DTO 10% CUOTAS + EXCEL'], '20': ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS'] } },
+        { n: '3', id: 'm_1781646747242', lab: '🅰️✅ Saludo (CONOCES la CARRERA) · pregunta filtro' }] },
     { id: 'cierre', t: '🏁 Listo para cerrar', tip: '', d: 'Cierra, inscribe y deja el pago en marcha.',
       pasos: [['m_1781647643371', 'Cierre general'], ['m_1781647660027', 'Inscripción'], ['m_1782017817031', 'Presionar el pago'], ['m_1781647697339', 'Despedida con fecha']] }
   ];
