@@ -1671,12 +1671,17 @@ initApp();
   const SECUENCIAS = [
     { id: 'precio', t: '💰 Pidió el precio · no responde el filtro · chat sin respuesta del cliente', tip: 'TIP #06', d: 'Busca la carrera del cliente en el chat y mándale esta secuencia.',
       pasos: [
-        { n: '1', id: 'm_1796777024907', lab: 'Saluda con su consulta' },
+        { n: '1', id: 'm_1796777024907', lab: 'Saluda con su consulta', carSel: true },
         { n: '2.A', id: 'm_1782015589584', lab: 'Inversión con beneficio', credSel: ['10', '20'] },
         { n: '2.B', id: 'm_1782015063911', lab: 'Inversión (Convenio)', conv: ['PNP', 'IC', 'GOLDEN'] },
         { n: '3.A', lab: 'Gráfica del dto. en cuotas (sale de 2.A)', cred: { '10': ['m_1793599276637', 'DTO 10% CUOTAS + EXCEL'], '20': ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS'] } },
         { n: '3.B', lab: 'Gráfica del convenio (sale de 2.B)', convImg: { PNP: 'm_1797100000001', IC: 'm_1797100000002', GOLDEN: 'm_1797100000003', SILVER: '' } },
         { n: '4', id: 'm_1781647114803', lab: 'Pre cierre (pregunta)' }] },
+    { id: 'despertar', t: '👀 Despertar interés · casi no responde (nunca escribió, solo «hola» o marcó «quiero información»)', tip: '', d: 'Valida la carrera, muestra el beneficio y termina con la pregunta filtro para que el cliente te responda.',
+      pasos: [
+        { n: '1', id: 'm_1796777024907', lab: '🆎✅ Saludo (Consulta Inversión) · valida su carrera', carSel: true },
+        { n: '2', lab: 'Gráfica del beneficio en cuotas', credSel: ['10', '20'], cred: { '10': ['m_1793599276637', 'DTO 10% CUOTAS + EXCEL'], '20': ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS'] } },
+        { n: '3', id: 'm_1781646747242', lab: '🅰️✅ Saludo (CONOCES la CARRERA) · pregunta filtro' }] },
     { id: 'nocontesta', t: '😴 No contesta', tip: 'TIP #08', d: 'Despierta, llama 2 + 2 y, si no vuelve, deriva o cierra.',
       pasos: [['m_1781646970086', 'Despertar 1 (espera 10 min)'], ['m_1781646963182', 'Despertar 2 (espera 5 min)'], ['m_1781646977830', 'Despertar 3 (espera 20 min)'], ['m_1781646986181', 'Derivar si no hay respuesta']] },
     { id: 'admision', t: '🎓 Dijo «sí» a la admisión', tip: 'TIP #07', d: 'Explica examen y pago, cierra por vacante y, si acepta, pide sus datos.',
@@ -1724,7 +1729,9 @@ initApp();
   .seq-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;border-top:1px dashed #E6EAF0}
   .seq-pair .seq-step{border-top:0;flex-wrap:wrap;align-content:flex-start;background:#F7F9FC;border-radius:10px;padding:8px 9px;margin:6px 0}
   .seq-pair .seq-step .tx{flex:1 1 120px}
-  .seq-pair .seq-step .btn-copy{flex:1 1 100%;margin-top:2px}
+  .seq-step .btn-copy{padding:6px 12px;font-size:12.5px;border-radius:999px;min-width:84px}
+  .seq-pair .seq-step{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;column-gap:9px;row-gap:6px;align-items:start}
+  .seq-pair .seq-step .btn-copy{grid-column:2;justify-self:end;align-self:end;margin:0}
   .seq-pair .seq-step .tx small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}`;
   document.head.appendChild(css);
 
@@ -1781,6 +1788,12 @@ initApp();
     try { renderContext(); } catch (e) {}
     renderSecuencias();
   };
+  window.__seqCar = function (v) {
+    ctx.carrera = v || ''; saveCtx();
+    const sc = document.getElementById('selCarrera'); if (sc) sc.value = ctx.carrera;
+    try { renderContext(); } catch (e) {}
+    renderSecuencias();
+  };
   window.__seqCopy = function (id, btn) { const m = msgById(id); if (!m) return; (m.tipo === 'imagen' ? copyImage : copyMessage)(id, btn); };
   function pasoSeq(p, i, vars) {
     if (Array.isArray(p)) p = { n: String(i + 1), id: p[0], lab: p[1] };
@@ -1790,6 +1803,10 @@ initApp();
       extra = `<select onchange="__seqConv(this.value)" aria-label="Convenio">${on ? '' : '<option value="NINGUNO" selected>Elige el convenio…</option>'}${CONVS_SEQ.filter(([v]) => ok.includes(v)).map(([v, l]) => `<option value="${v}"${ctx.conv === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
       if (ctx.conv === 'SILVER') nota = 'Silver (del encabezado): mejor ofrécele el 20% en cuotas con 2.A.';
       else if (!on) nota = 'Elige el convenio para calcular los montos.';
+    }
+    if (p.carSel) {
+      extra = `<select onchange="__seqCar(this.value)" aria-label="Carrera del cliente"><option value=""${ctx.carrera ? '' : ' selected'}>Elige la carrera…</option>${appData.carreras.map(c => `<option value="${esc(c.id)}"${c.id === ctx.carrera ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>`;
+      if (!ctx.carrera) nota = 'Elige la carrera del cliente.';
     }
     if (p.credSel) {
       const cur = String(ctx.descCred || '0'), on = p.credSel.includes(cur);
@@ -1803,7 +1820,7 @@ initApp();
     if (p.cred) {
       const cur = String(ctx.descCred || '0'), op = p.cred[cur];
       id = op ? op[0] : '';
-      if (!op) nota = 'Elige 10% o 20% en cuotas en 2.A.';
+      if (!op && !p.credSel) nota = 'Elige 10% o 20% en cuotas en 2.A.';
     }
     if (p.convImg) {
       id = p.convImg[ctx.conv] || '';
