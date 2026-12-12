@@ -1847,9 +1847,12 @@ initApp();
     const m = id ? msgById(id) : null;
     const img = m && m.tipo === 'imagen'; if (img) imagenesVisibles.push(id);
     let quien = '';
-    if (/saludo/i.test(p.lab)) {
+    const conAsesor = m && !img && /\[(Asesor|Celular)\]/i.test(m.contenido || '');
+    if (/saludo/i.test(p.lab) || conAsesor) {
       const as = appData.asesores.find(a => a.id === ctx.asesor);
-      quien = as ? `<span class="quien">👤 Sale como: ${esc(as.nombre)}</span>` : `<span class="quien no" onclick="document.getElementById('selAsesor').focus()">⚠️ Elige tu nombre arriba: si no, sale con otro asesor</span>`;
+      const cel = as && /\[Celular\]/i.test(m && m.contenido || '') ? (as.celular ? ' · 📱 ' + as.celular : ' · ⚠️ sin celular registrado') : '';
+      const deriva = /deriv/i.test(p.lab);
+      quien = as ? `<span class="quien">👤 ${deriva ? 'Se deriva a' : 'Sale como'}: ${esc(as.nombre)}${esc(cel)}</span>` : `<span class="quien no" onclick="document.getElementById('selAsesor').focus()">⚠️ Elige tu nombre arriba: si no, ${deriva ? 'derivas al WhatsApp de otro asesor' : 'sale con otro asesor'}</span>`;
     }
     const prev = !m ? '' : img ? '🖼️ Imagen: ' + m.titulo : replaceVariables(m.contenido, vars).replace(/\s+/g, ' ').slice(0, 110);
     const btn = m ? `<button class="btn-copy" onclick="__seqCopy('${id}', this)">${img ? 'Copiar imagen' : 'Copiar'}</button>` : '';
