@@ -1723,8 +1723,23 @@ initApp();
         { n: '⭐', lab: 'Adjunta la imagen de la inscripción del CRM', star: true, aviso: 'Toma la captura de la inscripción en el CRM y envíala primero.' },
         { n: '1', id: 'm_1781647660027', lab: 'Inscripción' },
         { n: '2', id: 'm_1797200000001', lab: 'Gráfica: guía de pago (Yape o app del banco)' },
-        { n: '3', id: 'm_1782017817031', lab: 'Presionar el pago' }] }
+        { n: '3', id: 'm_1782017817031', lab: 'Presionar el pago' }] },
+    // 14/12 (Christopher): base Asignación por SENDER: gráfica (cuotas o convenio) + mensaje con el mismo % de la gráfica
+    { id: 'asignacion', t: '📲 Asignación (SENDER): gráfica + mensaje', tip: '', d: 'Cliente de Asignación (falta su pago de admisión): envía la gráfica y luego el mensaje de Asignación. El % de cuotas del mensaje sale igual al de la gráfica que elegiste.',
+      pasos: [
+        { n: '1.A', lab: 'Gráfica del dto. en cuotas', credSel: ['10', '20'], cred: { '10': ['m_1793599276637', 'DTO 10% CUOTAS + EXCEL'], '20': ['m_1793717354270', 'DTO 20% CUOTAS + NEXUS'] } },
+        { n: '1.B', lab: 'Gráfica del convenio', conv: ['PNP', 'IC', 'GOLDEN'], convImg: { PNP: 'm_1797100000001', IC: 'm_1797100000002', GOLDEN: 'm_1797100000003', SILVER: '' } },
+        { n: '2', id: 'm_1781648130525', lab: 'Asignación (SENDER)', credTxt: true }] }
   ];
+  // Cambia «✅ N% Dto en tus Cuotas» por el % elegido en la gráfica (1.A / encabezado 💳)
+  const credTxt = t => { const c = String(ctx.descCred || '0'); return c === '0' ? t : String(t).replace(/(\d+)% Dto en tus Cuotas/g, c + '% Dto en tus Cuotas'); };
+  window.__seqCopyCred = function (id, btn) {
+    const m = msgById(id); if (!m) return;
+    try { usoReg('Secuencias por situación', '🧭 Secuencias', m.titulo, 'Copiar mensaje'); } catch (e) {}
+    const text = credTxt(replaceVariables(m.contenido, getVariables()));
+    const done = () => { toast('Mensaje copiado. Pégalo en WhatsApp.'); if (btn) { const p = btn.textContent; btn.textContent = 'Copiado ✓'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = p; btn.classList.remove('copied'); }, 1400); } };
+    navigator.clipboard.writeText(text).then(done).catch(() => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('No se pudo copiar automáticamente.'); } ta.remove(); });
+  };
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const css = document.getElementById('bibPlusCss') || document.createElement('style'); css.id = 'bibPlusCss'; css.dataset.cgoTmp = '1';
   css.textContent = `
@@ -1857,8 +1872,8 @@ initApp();
     }
     if (p.convImg) {
       id = p.convImg[ctx.conv] || '';
-      if (ctx.conv === 'SILVER') nota = 'Silver no lleva gráfica: usa 3.A con 20% en cuotas.';
-      else if (!id) nota = 'Elige el convenio en 2.B.';
+      if (ctx.conv === 'SILVER') nota = 'Silver no lleva gráfica: usa la gráfica de 20% en cuotas.';
+      else if (!id) nota = p.conv ? 'Elige el convenio.' : 'Elige el convenio en 2.B.';
     }
     const m = id ? msgById(id) : null;
     const img = m && m.tipo === 'imagen'; if (img) imagenesVisibles.push(id);
@@ -1870,8 +1885,10 @@ initApp();
       const deriva = /deriv/i.test(p.lab);
       quien = as ? `<span class="quien">👤 ${deriva ? 'Se deriva a' : 'Sale como'}: ${esc(as.nombre)}${esc(cel)}</span>` : `<span class="quien no" onclick="document.getElementById('selAsesor').focus()">⚠️ Elige tu nombre arriba: si no, ${deriva ? 'derivas al WhatsApp de otro asesor' : 'sale con otro asesor'}</span>`;
     }
-    const prev = !m ? '' : img ? '🖼️ Imagen: ' + m.titulo : replaceVariables(m.contenido, vars).replace(/\s+/g, ' ').slice(0, 110);
-    const btn = m ? `<button class="btn-copy" onclick="__seqCopy('${id}', this)">${img ? 'Copiar imagen' : 'Copiar'}</button>` : '';
+    if (p.credTxt) { const c = String(ctx.descCred || '0'); nota = (c === '0' ? 'Elige el % en 1.A: el mensaje dirá el mismo % de la gráfica.' : '') ; }
+    let prev = !m ? '' : img ? '🖼️ Imagen: ' + m.titulo : replaceVariables(m.contenido, vars).replace(/\s+/g, ' ').slice(0, 110);
+    if (p.credTxt && m) { const c = String(ctx.descCred || '0'); prev = c === '0' ? prev : '✅ ' + c + '% Dto en tus Cuotas · ' + credTxt(replaceVariables(m.contenido, vars)).replace(/\s+/g, ' ').slice(0, 90); }
+    const btn = m ? `<button class="btn-copy" onclick="${p.credTxt ? '__seqCopyCred' : '__seqCopy'}('${id}', this)">${img ? 'Copiar imagen' : 'Copiar'}</button>` : '';
     return `<div class="seq-step${p.star ? ' star' : ''}"><span class="n">${esc(p.n)}</span><div class="tx"><b>${esc(p.lab)}</b>${quien}${prev ? `<small>${esc(prev)}</small>` : ''}${extra}${nota ? `<span class="nota">${esc(nota)}</span>` : ''}${p.aviso ? `<span class="aviso">${esc(p.aviso)}</span>` : ''}</div>${btn}</div>`;
   }
   function renderSecuencias() {
