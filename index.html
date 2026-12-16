@@ -1526,6 +1526,34 @@ setTimeout(revisarVersionPublicada, 20000);
 setInterval(revisarVersionPublicada, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') revisarVersionPublicada(); });
 
+// AUTO-REFRESCO v1 (16/12/2026, Christopher): si se publicó una versión nueva, la página se actualiza sola
+// (sin F5 ni ventana) cuando nadie está escribiendo ni editando; tu nombre, carrera y favoritos se mantienen.
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return;
+  let ultimoToque = Date.now();
+  ['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { ultimoToque = Date.now(); }, { passive: true, capture: true }); });
+  function seguro() {
+    if (typeof editMode !== 'undefined' && editMode) return false;
+    const a = document.activeElement;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
+    return Date.now() - ultimoToque > 20000 || document.visibilityState !== 'visible';
+  }
+  const _mav = mostrarAvisoVersion;
+  mostrarAvisoVersion = function () { if (versionRemotaNueva && seguro()) { try { sessionStorage.setItem('biblio_autoref_ok', '1'); } catch (e) {} actualizarAhora(); } else _mav.apply(this, arguments); };
+  setInterval(function () { if (versionRemotaNueva && seguro()) { try { sessionStorage.setItem('biblio_autoref_ok', '1'); } catch (e) {} actualizarAhora(); } }, 30000);
+  setInterval(revisarVersionPublicada, 3 * 60 * 1000);
+  try {
+    if (sessionStorage.getItem('biblio_autoref_ok') === '1') {
+      sessionStorage.removeItem('biblio_autoref_ok');
+      window.addEventListener('load', function () { setTimeout(function () {
+        const t = document.createElement('div'); t.textContent = '🔄 Biblioteca al día';
+        t.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 16px;border-radius:999px;font:600 13px Inter,Segoe UI,Arial,sans-serif;z-index:99999;opacity:.95';
+        document.body.appendChild(t); setTimeout(function () { t.remove(); }, 4000);
+      }, 600); });
+    }
+  } catch (e) {}
+})();
+
 function initApp() {
   loadData();
   applyContextDefaults();
