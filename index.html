@@ -506,7 +506,7 @@ const defaultData = {"carreras":[{"id":"c1","nombre":"Administración","cred":20
 /*==DEFAULT_DATA_END==*/
 
 /*==DATA_VERSION_START==*/
-const DATA_VERSION = "2026-12-28T08:20";
+const DATA_VERSION = "2026-12-29T09:00";
 /*==DATA_VERSION_END==*/
 
 // ===================== ESTADO =====================
@@ -745,7 +745,16 @@ function isCatVisible(cat) { return editMode || !cat.oculta; }
 function firstVisibleCategoryId() { const c = appData.categorias.find(isCatVisible); return c ? c.id : null; }
 
 // ===================== IMÁGENES (sin duplicados) =====================
+// 29/12/2026 (Christopher): matrícula al 100 % hasta el 31/12; desde el 01/01/2027 00:00 (hora de Lima) vuelven solas las gráficas de 50 %.
+// Las de convenio no cambian. Las imágenes de 50 % siguen en assets, no se borran.
+const PROMO_MATRICULA = { hasta: Date.parse('2027-01-01T00:00:00-05:00'), pct: '100%', img: {"b86b9875-7ljn": "img/b86b9875-100.jpg?v=43b228b6", "e3368292-7lgb": "img/e3368292-100.jpg?v=909665cb", "9f799b98-81hv": "img/9f799b98-100.jpg?v=7bffc731", "a10e0c11-9k10": "img/a10e0c11-100.jpg?v=3d7ffcf4"} };
+function promoMatricula() { return Date.now() < PROMO_MATRICULA.hasta; }
+if (promoMatricula()) setTimeout(() => { delete GEN_CACHE.resumenGanchos; genFirma = ''; try { window.renderMessages(); } catch (e) {} }, PROMO_MATRICULA.hasta - Date.now() + 1000);
 function resolveImg(contenido) {
+  if (promoMatricula() && typeof contenido === 'string' && contenido.startsWith('asset:') && appData.assets && appData.assets[contenido.slice(6)] && PROMO_MATRICULA.img[contenido.slice(6)]) return PROMO_MATRICULA.img[contenido.slice(6)];
+  return resolveImgBase(contenido);
+}
+function resolveImgBase(contenido) {
   if (typeof contenido === 'string' && contenido.startsWith('gen:')) { const k = contenido.slice(4); if (!GEN_CACHE[k]) generarResumenGanchos(); return GEN_CACHE[k] || GEN_ESPERA; }
   if (typeof contenido === 'string' && contenido.startsWith('asset:')) return (appData.assets && appData.assets[contenido.slice(6)]) || '';
   return contenido || '';
@@ -856,6 +865,7 @@ function cargarRecursosGen() {
   return _genRecursos;
 }
 function dibujarResumenGanchos(g, R) {
+  if (promoMatricula()) g = Object.assign({}, g, { descuentos: g.descuentos.map(d => /^matr[ií]cula$/i.test(d.txt) && d.pct === '50%' ? { pct: PROMO_MATRICULA.pct, txt: d.txt } : d) });
   const W = 2000, H = 1170, MORADO = '#5a22a8', LILA = '#c9a8ff';
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -1480,7 +1490,7 @@ function editMessage(id) {
   document.getElementById('msgCategory').value = m.catId;
   document.getElementById('msgType').value = m.tipo;
   document.getElementById('msgContent').value = m.tipo === 'texto' ? m.contenido : '';
-  document.getElementById('msgImageBase64').value = m.tipo === 'imagen' ? (String(m.contenido).startsWith('gen:') ? m.contenido : resolveImg(m.contenido)) : '';
+  document.getElementById('msgImageBase64').value = m.tipo === 'imagen' ? (String(m.contenido).startsWith('gen:') ? m.contenido : resolveImgBase(m.contenido)) : '';
   document.getElementById('msgImage').value = '';
   toggleMsgType();
   document.getElementById('msgModalTitle').textContent = 'Editar mensaje';
