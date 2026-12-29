@@ -506,7 +506,7 @@ const defaultData = {"carreras":[{"id":"c1","nombre":"Administración","cred":20
 /*==DEFAULT_DATA_END==*/
 
 /*==DATA_VERSION_START==*/
-const DATA_VERSION = "2026-12-29T09:37";
+const DATA_VERSION = "2026-12-29T09:50";
 /*==DATA_VERSION_END==*/
 
 // ===================== ESTADO =====================
@@ -634,8 +634,9 @@ function publishedContexto() {
 // Al abrir una versión publicada nueva, todos los asesores arrancan con los descuentos que fijó el
 // supervisor (🏷️ matrícula, 💳 crédito y 🤝 convenio). El nombre del asesor y la carrera se conservan.
 function applyContextDefaults() {
-  if (ctx.version === DATA_VERSION) return;
-  Object.assign(ctx, publishedContexto());
+  if (ctx.version === DATA_VERSION) { finPromo(); return; }
+  Object.assign(ctx, publishedContexto()); delete ctx.promo;
+  if (promoMatricula() && ctx.desc === '50') { ctx.desc = PROMO_MATRICULA.desc; ctx.promo = true; }
   ctx.version = DATA_VERSION;
   saveCtx();
 }
@@ -745,17 +746,70 @@ function isCatVisible(cat) { return editMode || !cat.oculta; }
 function firstVisibleCategoryId() { const c = appData.categorias.find(isCatVisible); return c ? c.id : null; }
 
 // ===================== IMÁGENES (sin duplicados) =====================
-// 29/12/2026 (Christopher): matrícula al 100 % hasta el 31/12; desde el 01/01/2027 00:00 (hora de Lima) vuelven solas las gráficas de 50 %.
-// Las de convenio no cambian. Las imágenes de 50 % siguen en assets, no se borran.
-const PROMO_MATRICULA = { hasta: Date.parse('2027-01-01T00:00:00-05:00'), pct: '100%', img: {"b86b9875-7ljn": "img/b86b9875-100.jpg?v=ec8a66d5", "e3368292-7lgb": "img/e3368292-100.jpg?v=08fb78aa", "9f799b98-81hv": "img/9f799b98-100.jpg?v=530d7d50", "a10e0c11-9k10": "img/a10e0c11-100.jpg?v=3d7ffcf4"} };
+// 29/12/2026 (Christopher): las gráficas de descuentos (menos las de convenio) salen con lo elegido arriba en 🏷️ matrícula y 💳 crédito.
+// · DTO Y EXCEL y DTO Y NEXUS siguen los dos porcentajes. · DTO 20 % y DTO 25 % + NEXUS conservan sus cuotas (van en el título) y siguen la matrícula.
+// Se dibujan en el navegador: imagen base sin cifras (img/gen/dto-*.jpg) + los números. Si se reemplaza la imagen del mensaje desde ⚙️, deja de ser automática.
+const DTO_VIVAS = {
+  'a10e0c11-9k10': { base: 'dto-excel', cuotas: 10 },
+  '9f799b98-81hv': { base: 'dto-nexus10', cuotas: 10 },
+  'b86b9875-7ljn': { base: 'dto-nexus20', fijo: 20 },
+  'e3368292-7lgb': { base: 'dto-nexus25', fijo: 25 }
+};
+// Matrícula al 100 % hasta el 31/12: arranca en 100 % y desde el 01/01/2027 00:00 (Lima) vuelve sola al valor publicado.
+const PROMO_MATRICULA = { hasta: Date.parse('2027-01-01T00:00:00-05:00'), desc: '100' };
 function promoMatricula() { return Date.now() < PROMO_MATRICULA.hasta; }
-if (promoMatricula()) setTimeout(() => { delete GEN_CACHE.resumenGanchos; genFirma = ''; try { window.renderMessages(); } catch (e) {} }, PROMO_MATRICULA.hasta - Date.now() + 1000);
+function finPromo() {
+  if (promoMatricula() || !ctx.promo) return false;
+  if (ctx.desc === PROMO_MATRICULA.desc) ctx.desc = publishedContexto().desc;
+  delete ctx.promo; saveCtx(); return true;
+}
+if (promoMatricula()) setTimeout(() => { if (!finPromo()) return; try { populateSelects(); renderContext(); window.renderMessages(); } catch (e) {} }, PROMO_MATRICULA.hasta - Date.now() + 1000);
+function dtoViva(contenido) { return typeof contenido === 'string' && contenido.startsWith('asset:') && appData.assets && appData.assets[contenido.slice(6)] ? DTO_VIVAS[contenido.slice(6)] || null : null; }
+// Con «Matrícula sin descuento» la gráfica no tendría cifra: se usa el valor con que arranca la Biblioteca y se avisa en la tarjeta.
+function dtoValores(d) {
+  const c = descCredNum();
+  return { mat: ctx.desc && ctx.desc !== '0' ? String(ctx.desc) : publishedContexto().desc, cuo: String(d.fijo || (c > 0 ? c : d.cuotas)) };
+}
+const DTO_CACHE = {}, DTO_CURSO = {};
+let _dtoFuente = null;
+function dtoGrafica(contenido) {
+  const d = dtoViva(contenido), v = dtoValores(d), k = d.base + '|' + v.mat + '|' + v.cuo;
+  if (DTO_CACHE[k]) return Promise.resolve(DTO_CACHE[k]);
+  if (DTO_CURSO[k]) return DTO_CURSO[k];
+  _dtoFuente = _dtoFuente || new FontFace('GBigS', 'url(img/gen/bigshoulders-800.woff2)').load().then(f => { document.fonts.add(f); });
+  const base = new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = 'img/gen/' + d.base + '.jpg?v=1'; });
+  return DTO_CURSO[k] = Promise.all([base, _dtoFuente]).then(([im]) => {
+    DTO_CACHE[k] = dibujarDto(d.base, im, v); delete DTO_CURSO[k];
+    if (appInitialized) { try { window.renderMessages(); } catch (e) {} }
+    return DTO_CACHE[k];
+  }).catch(e => { delete DTO_CURSO[k]; _dtoFuente = null; console.warn('Gráfica de descuento:', e); throw e; });
+}
+function dibujarDto(base, im, v) {
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+  const c = cv.getContext('2d'); c.drawImage(im, 0, 0); c.textBaseline = 'alphabetic';
+  // Escribe con la altura de cifra pedida; si no cabe en maxW, la reduce.
+  const pon = (t, x, y, alto, color, maxW) => {
+    c.font = '100px GBigS'; const m = c.measureText('0'); let s = 100 * alto / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+    c.font = s + 'px GBigS'; const w = c.measureText(t).width; if (maxW && w > maxW) { s *= maxW / w; c.font = s + 'px GBigS'; }
+    c.fillStyle = color; c.fillText(t, x, y); return x + c.measureText(t).width;
+  };
+  const B = '#ffffff', ORO = '#ffcf6b', LILA = '#c9a8ff', MOR = '#5a1e9e';
+  if (base === 'dto-excel') {
+    const x = pon(v.cuo, 82, 634, 253, B, 330) + 22;
+    pon('%', x, 518, 124, LILA); pon('DE DTO.', x, 614, 80, B);
+    const y = pon('+' + v.mat + '% DTO. EN TU ', 866, 375, 55, B); pon('MATRÍCULA', y, 375, 55, ORO);
+  } else if (base === 'dto-nexus10') {
+    pon(v.cuo + '%', 124, 735, 105, MOR, 184); pon(v.mat + '%', 523, 710, 86, B, 215);
+  } else pon(v.mat + '%', 855, 736, 98, B, 240);
+  return cv.toDataURL('image/jpeg', 0.94);
+}
 function resolveImg(contenido) {
-  if (promoMatricula() && typeof contenido === 'string' && contenido.startsWith('asset:') && appData.assets && appData.assets[contenido.slice(6)] && PROMO_MATRICULA.img[contenido.slice(6)]) return PROMO_MATRICULA.img[contenido.slice(6)];
+  const d = dtoViva(contenido);
+  if (d) { const v = dtoValores(d), k = d.base + '|' + v.mat + '|' + v.cuo; if (!DTO_CACHE[k]) dtoGrafica(contenido).catch(() => {}); return DTO_CACHE[k] || GEN_ESPERA; }
   return resolveImgBase(contenido);
 }
 function resolveImgBase(contenido) {
-  if (typeof contenido === 'string' && contenido.startsWith('gen:')) { const k = contenido.slice(4); if (!GEN_CACHE[k]) generarResumenGanchos(); return GEN_CACHE[k] || GEN_ESPERA; }
+  if (typeof contenido === 'string' && contenido.startsWith('gen:')) { const k = contenido.slice(4); generarResumenGanchos(); return GEN_CACHE[k] || GEN_ESPERA; }
   if (typeof contenido === 'string' && contenido.startsWith('asset:')) return (appData.assets && appData.assets[contenido.slice(6)]) || '';
   return contenido || '';
 }
@@ -865,7 +919,6 @@ function cargarRecursosGen() {
   return _genRecursos;
 }
 function dibujarResumenGanchos(g, R) {
-  if (promoMatricula()) g = Object.assign({}, g, { descuentos: g.descuentos.map(d => /^matr[ií]cula$/i.test(d.txt) && d.pct === '50%' ? { pct: PROMO_MATRICULA.pct, txt: d.txt } : d) });
   const W = 2000, H = 1170, MORADO = '#5a22a8', LILA = '#c9a8ff';
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -953,7 +1006,10 @@ function dibujarResumenGanchos(g, R) {
 }
 // Dibuja la gráfica si cambiaron los datos y vuelve a pintar los mensajes.
 function generarResumenGanchos() {
-  const g = ganchosActuales(), f = JSON.stringify(g);
+  // Matrícula y cuotas del resumen también salen de lo elegido arriba.
+  const g0 = ganchosActuales(), cr = descCredNum();
+  const g = Object.assign({}, g0, { descuentos: g0.descuentos.map(d => /^matr[ií]cula$/i.test(d.txt) && ctx.desc !== '0' ? { pct: ctx.desc + '%', txt: d.txt } : /^cuotas$/i.test(d.txt) && cr > 0 ? { pct: cr + '%', txt: d.txt } : d) });
+  const f = JSON.stringify(g);
   if (f === genFirma && GEN_CACHE.resumenGanchos) return Promise.resolve(GEN_CACHE.resumenGanchos);
   if (genEnCurso && genEnCurso.f === f) return genEnCurso.p;
   const p = cargarRecursosGen().then(R => {
@@ -1282,6 +1338,8 @@ function renderMessages() {
     if (m.tipo === 'imagen') {
       const src = resolveImg(m.contenido);
       if (usaGanchos(m)) tags.push('<span class="tag you">🎁 fechas al día</span>');
+      const dv = dtoViva(m.contenido);
+      if (dv) { const vv = dtoValores(dv); tags.push(`<span class="tag price">🏷️ ${vv.mat}% matrícula · 💳 ${vv.cuo}% cuotas</span>`); if (ctx.desc === '0') tags.push('<span class="tag warn">Elige el dto. de matrícula arriba</span>'); }
       body = `<div class="image-wrap zoomable" role="button" tabindex="0" onclick="abrirVistaImagen('${m.id}')" aria-label="Ver en grande: ${escapeHtml(m.titulo)}" title="Ver en grande"><img src="${src}" alt="${escapeHtml(m.titulo)}" loading="lazy"><span class="zoom-hint">🔍 Ver en grande</span></div>`;
       foot = `<button class="btn-copy" onclick="copyImage('${m.id}', this)">Copiar imagen</button><a class="btn-ghost" href="${src}" download="${escapeHtml(m.titulo)}.jpeg">Descargar</a>`;
     } else {
@@ -1339,8 +1397,8 @@ async function copyImage(id, btn) {
   if (!m) return;
   try { const c_ = appData.categorias.find(c => c.id === m.catId); const g_ = c_ ? (GROUPS.find(g => g.id === groupOf(c_)) || {}).label || 'Otros casos' : 'Otros casos'; usoReg(g_, c_ ? c_.nombre : '', m.titulo, 'Copiar imagen'); } catch (e) {}
   try {
-    const img = new Image();
-    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = resolveImg(m.contenido); });
+    const img = new Image(), listo = dtoViva(m.contenido) ? await dtoGrafica(m.contenido) : String(m.contenido).startsWith('gen:') ? await generarResumenGanchos() : resolveImg(m.contenido);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = listo; });
     const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
     canvas.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
@@ -1387,6 +1445,7 @@ function abrirVistaImagen(id) {
     document.getElementById('lbImg').addEventListener('click', function (e) { e.stopPropagation(); document.getElementById('lbStage').classList.toggle('zoomed'); });
   }
   const src = resolveImg(m.contenido);
+  if (src === GEN_ESPERA && dtoViva(m.contenido)) dtoGrafica(m.contenido).then(() => { if (vistaImagenId === id && document.getElementById('lightbox')) abrirVistaImagen(id); }).catch(() => {});
   document.getElementById('lbStage').classList.remove('zoomed');
   const img = document.getElementById('lbImg'); img.src = src; img.alt = m.titulo;
   document.getElementById('lbTitle').textContent = m.titulo;
