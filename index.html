@@ -294,6 +294,7 @@ header { border-bottom: 0; }
 <header>
   <div class="header-row">
     <div class="brand"><span class="brand-mark"></span>Biblioteca de Mensajes<small>CGO Distancia</small></div>
+    <label class="ctx-sel hdr-asesor" id="wrapAsesor"><span>👤</span><select id="selAsesor" onchange="onContextChange()" aria-label="Tu nombre"></select></label>
     <div class="search-box"><input type="text" id="searchInput" placeholder="🔍 Buscar un mensaje..." oninput="onSearch()" aria-label="Buscar mensaje"></div>
     <div class="header-right">
       <button class="btn-new edit-only" onclick="openMsgModal()">+ Nuevo mensaje</button>
@@ -307,7 +308,6 @@ header { border-bottom: 0; }
   <button class="ctx-toggle" id="ctxToggle" onclick="document.getElementById('contextBar').classList.toggle('open')"><span class="sum" id="ctxSummary">Elige tu nombre y la carrera</span><span>▾</span></button>
   <div class="context-inner">
     <span class="context-label">Tus datos y precios:</span>
-    <label class="ctx-sel" id="wrapAsesor"><span>👤</span><select id="selAsesor" onchange="onContextChange()" aria-label="Tu nombre"></select></label>
     <label class="ctx-sel" id="wrapCarrera"><span>🎓</span><select id="selCarrera" onchange="onContextChange()" aria-label="Carrera del cliente"></select></label>
     <label class="ctx-sel"><span>🏷️</span><select id="selDescMatricula" onchange="onContextChange()" aria-label="Descuento en matrícula">
       <option value="0">Matrícula sin descuento</option>
@@ -1243,7 +1243,7 @@ function renderContext() {
   document.getElementById('wrapAsesor').classList.toggle('missing', !asesor);
   document.getElementById('wrapCarrera').classList.toggle('missing', !carrera);
   const hint = document.getElementById('ctxHint');
-  if (!asesor) hint.textContent = 'Elige tu nombre: así los mensajes salen con tu nombre, celular y enlace.';
+  if (!asesor) hint.textContent = '';
   else if (!carrera) hint.textContent = 'Elige la carrera del cliente para calcular los montos de inversión.';
   else hint.textContent = '';
   const parts = [asesor ? asesor.nombre : 'Elige tu nombre', carrera ? carrera.nombre : 'Carrera', (ctx.desc === '0' ? 'matrícula sin dto.' : 'matrícula ' + ctx.desc + '% dto.'), (descCredNum() > 0 ? 'crédito ' + descCredNum() + '% dto.' : null), convLabel(ctx.conv)].filter(Boolean);
